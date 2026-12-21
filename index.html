@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#a9c99a">
+<title>버니섬 🐰</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ background:#edf3df;
+ color:#40553d;
+ font-family:Arial,sans-serif;
+}
+
+header{
+ background:#a9c99a;
+ padding:22px 10px;
+ text-align:center;
+ border-bottom:5px solid #779d70;
+}
+
+header .logo{font-size:42px}
+header h1{margin:5px;font-size:28px}
+
+nav{
+ display:flex;
+ overflow-x:auto;
+ background:#d5e5c9;
+ position:sticky;
+ top:0;
+ z-index:10;
+}
+
+nav button{
+ flex:1;
+ min-width:75px;
+ padding:14px 5px;
+ border:0;
+ background:none;
+ color:#40553d;
+ font-weight:bold;
+}
+
+nav button.active{
+ background:white;
+ border-bottom:3px solid #75a16c;
+}
+
+main{
+ max-width:850px;
+ margin:auto;
+ padding:12px;
+}
+
+.card{
+ background:white;
+ border:2px solid #d5e5c9;
+ border-radius:14px;
+ padding:16px;
+ margin-bottom:14px;
+ box-shadow:0 3px 0 #d5e5c9;
+}
+
+h2{font-size:19px;margin-top:0}
+h3{font-size:15px}
+
+.grid{
+ display:grid;
+ grid-template-columns:repeat(2,1fr);
+ gap:10px;
+}
+
+.stat{
+ background:#f0f6e9;
+ border-radius:10px;
+ padding:15px;
+ text-align:center;
+}
+
+.stat strong{
+ display:block;
+ font-size:21px;
+ margin-top:8px;
+}
+
+button{
+ cursor:pointer;
+ border:0;
+ border-radius:8px;
+ padding:11px 13px;
+ background:#8eb487;
+ color:white;
+ font-weight:bold;
+ margin:3px;
+}
+
+.secondary{
+ background:#d5e5c9;
+ color:#40553d;
+}
+
+.danger{background:#c87979}
+
+input,select{
+ width:100%;
+ padding:11px;
+ border:1px solid #c7d9bb;
+ border-radius:8px;
+ margin:5px 0;
+ font-size:15px;
+}
+
+.row{
+ display:flex;
+ align-items:center;
+ gap:8px;
+}
+
+.row input{flex:1;min-width:50px}
+
+table{
+ width:100%;
+ border-collapse:collapse;
+ font-size:12px;
+}
+
+th,td{
+ padding:11px 5px;
+ border-bottom:1px solid #e5eddf;
+ text-align:center;
+}
+
+th{background:#f0f6e9}
+
+.scroll{overflow-x:auto}
+
+.small{
+ font-size:12px;
+ color:#82917d;
+}
+
+.good{
+ color:#4b9952;
+ font-weight:bold;
+}
+
+.bad{
+ color:#c45d5d;
+ font-weight:bold;
+}
+
+.warning{
+ background:#fff0e9;
+ border:1px solid #e8b6a7;
+ border-radius:9px;
+ padding:12px;
+ color:#a64e42;
+}
+
+hr{
+ border:0;
+ border-top:1px solid #e5eddf;
+ margin:15px 0;
+}
+
+.keys{
+ display:grid;
+ grid-template-columns:repeat(4,1fr);
+ gap:6px;
+}
+
+.keys button{
+ padding:18px;
+ font-size:18px;
+}
+
+footer{
+ text-align:center;
+ padding:25px;
+ color:#8a9b82;
+ font-size:12px;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+ <div class="logo">🐰🌱</div>
+ <h1>버니섬</h1>
+ <p>BUNNY ISLAND · 우리들의 작은 섬 관리소</p>
+</header>
+
+<nav id="nav">
+ <button class="active" data-tab="home">🏡 홈</button>
+ <button data-tab="tax">💰 세금</button>
+ <button data-tab="contrib">🏆 기여도</button>
+ <button data-tab="calc">🧮 계산기</button>
+ <button data-tab="members">🐰 섬원</button>
+ <button data-tab="archive">📚 기록실</button>
+</nav>
+
+<main id="app">
+ <div class="card">🐰 버니섬을 불러오는 중...</div>
+</main>
+
+<footer>
+ BUNNY ISLAND 🐰
+</footer>
+
+<script>
+
+// =====================
+// 기본 설정
+// =====================
+
+const STORAGE_KEY="bunny_island_v1";
+const DAILY_TAX=20000;
+
+let admin=false;
+let tab="home";
+let expression="";
+
+
+// =====================
+// 숫자 표시
+// =====================
+
+function fmt(n){
+ return Number(n||0).toLocaleString("ko-KR");
+}
+
+function won(n){
+ return fmt(n)+"원";
+}
+
+function point(n){
+ return fmt(n)+"점";
+}
+
+function num(v){
+ return Number(String(v??"").replace(/,/g,""))||0;
+}
+
+function commaInput(el){
+ let v=el.value.replace(/,/g,"").replace(/[^\d]/g,"");
+ el.value=v?Number(v).toLocaleString("en-US"):"";
+}
+
+
+// =====================
+// 날짜
+// =====================
+
+function today(){
+
+ const d=new Date();
+
+ return d.getFullYear()+"-"+
+ String(d.getMonth()+1).padStart(2,"0")+"-"+
+ String(d.getDate()).padStart(2,"0");
+
+}
+
+function dayNumber(s){
+
+ const p=s.split("-").map(Number);
+
+ return Math.floor(Date.UTC(
+  p[0],p[1]-1,p[2]
+ )/86400000);
+
+}
+
+function addDate(s,n){
+
+ const p=s.split("-").map(Number);
+
+ const d=new Date(Date.UTC(
+  p[0],p[1]-1,p[2]+n
+ ));
+
+ return d.getUTCFullYear()+"-"+
+ String(d.getUTCMonth()+1).padStart(2,"0")+"-"+
+ String(d.getUTCDate()).padStart(2,"0");
+
+}
+
+function dateText(s){
+ return s?s.replaceAll("-","."):"-";
+}
+
+function safe(s){
+
+ return String(s).replace(/[&<>"']/g,c=>({
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
+ }[c]));
+
+}
+
+
+// =====================
+// 초기 데이터
+// =====================
+
+function makeMember(id,name){
+
+ return {
+  id:id,
+  name:name,
+
+  last:0,
+  total:0,
+
+  weeks:[0,0,0,0,0],
+
+  taxBalance:0,
+  taxDaysRemaining:0,
+  taxInitialized:false,
+
+  lastTaxDate:today(),
+  taxHistory:[]
+ };
+
+}
+
+function initialData(){
+
+ return {
+  season:1,
+  week:1,
+
+  members:Array.from(
+   {length:12},
+   (_,i)=>makeMember(i+1,"섬원 "+(i+1))
+  ),
+
+  archives:[]
+ };
+
+}
+
+
+// =====================
+// 데이터 불러오기
+// =====================
+
+let data;
+
+try{
+
+ data=JSON.parse(
+  localStorage.getItem(STORAGE_KEY)
+ )||initialData();
+
+}catch(e){
+
+ data=initialData();
+
+}
+
+if(!Array.isArray(data.members)){
+ data.members=[];
+}
+
+if(!Array.isArray(data.archives)){
+ data.archives=[];
+}
+
+data.season=data.season||1;
+data.week=data.week||1;
+
+data.members.forEach(m=>{
+
+ if(!m.weeks)m.weeks=[0,0,0,0,0];
+
+ if(!m.taxHistory)m.taxHistory=[];
+
+ if(m.taxBalance===undefined)m.taxBalance=0;
+
+ if(m.taxDaysRemaining===undefined){
+  m.taxDaysRemaining=0;
+ }
+
+ if(m.taxInitialized===undefined){
+  m.taxInitialized=m.taxBalance>0;
+ }
+
+ if(!m.lastTaxDate){
+  m.lastTaxDate=today();
+ }
+
+});
+
+
+// =====================
+// 저장
+// =====================
+
+function save(){
+
+ localStorage.setItem(
+  STORAGE_KEY,
+  JSON.stringify(data)
+ );
+
+ render();
+
+}
+
+
+// =====================
+// 세금 자동 계산
+// =====================
+
+function updateTax(){
+
+ const now=today();
+
+ data.members.forEach(m=>{
+
+  if(!m.taxInitialized)return;
+
+  if(!m.lastTaxDate){
+   m.lastTaxDate=now;
+   return;
+  }
+
+  const elapsed=
+   dayNumber(now)-dayNumber(m.lastTaxDate);
+
+  if(elapsed<=0)return;
+
+  const oldBalance=m.taxBalance;
+
+  const deduction=elapsed*DAILY_TAX;
+
+  m.taxBalance=Math.max(
+   0,m.taxBalance-deduction
+  );
+
+  m.taxDaysRemaining=Math.max(
+   0,m.taxDaysRemaining-elapsed
+  );
+
+  if(m.taxBalance<=0){
+   m.taxBalance=0;
+   m.taxDaysRemaining=0;
+  }
+
+  m.taxHistory.push({
+   date:now,
+   type:"일일 세금 차감",
+   amount:-Math.min(oldBalance,deduction)
+  });
+
+  m.lastTaxDate=now;
+
+ });
+
+ localStorage.setItem(
+  STORAGE_KEY,
+  JSON.stringify(data)
+ );
+
+}
+
+
+// =====================
+// 기여도
+// =====================
+
+function current(m){
+
+ return m.weeks.reduce(
+  (a,b)=>a+num(b),0
+ );
+
+}
+
+function ranking(type){
+
+ return [...data.members].sort((a,b)=>{
+
+  let x=type==="current"?current(a):
+   type==="last"?a.last:a.total;
+
+  let y=type==="current"?current(b):
+   type==="last"?b.last:b.total;
+
+  return y-x;
+
+ });
+
+}
+
+
+// =====================
+// 홈
+// =====================
+
+function homeView(){
+
+ const balance=data.members.reduce(
+  (a,m)=>a+m.taxBalance,0
+ );
+
+ const top=ranking("current").slice(0,3);
+
+ return `
+
+ <div class="card">
+
+  <h2>🌳 버니섬에 오신 걸 환영해요!</h2>
+
+  <p>시즌 ${data.season} · ${data.week}주차</p>
+
+  <div class="grid">
+
+   <div class="stat">
+    🐰 전체 섬원
+    <strong>${fmt(data.members.length)}명</strong>
+   </div>
+
+   <div class="stat">
+    💰 전체 세금 잔액
+    <strong>${won(balance)}</strong>
+   </div>
+
+   <div class="stat">
+    🏆 현재 시즌
+    <strong>${data.season}시즌</strong>
+   </div>
+
+   <div class="stat">
+    📅 진행 주차
+    <strong>${data.week}/5주</strong>
+   </div>
+
+  </div>
+
+ </div>
+
+
+ <div class="card">
+
+  <h2>🏆 현 시즌 TOP 3</h2>
+
+  ${top.map((m,i)=>`
+
+   <p>
+    ${["🥇","🥈","🥉"][i]}
+    ${safe(m.name)}
+    <b>${point(current(m))}</b>
+   </p>
+
+  `).join("")}
+
+ </div>
+
+
+ <div class="card">
+
+  <h2>🔐 관리자</h2>
+
+  <p>${admin?"관리자 모드":"조회 전용 모드"}</p>
+
+  <button onclick="login()">
+   ${admin?"로그아웃":"관리자 로그인"}
+  </button>
+
+  ${admin?`
+
+   <button class="secondary" onclick="changePin()">
+    비밀번호 변경
+   </button>
+
+   <button class="danger" onclick="rollover()">
+    5주 시즌 정산
+   </button>
+
+  `:""}
+
+ </div>
+
+
+ <div class="card">
+
+  <h2>🌱 시즌 진행 상황</h2>
+
+  <p>${data.week}/5주</p>
+
+  <div style="background:#e4eddf;height:13px;border-radius:20px">
+
+   <div style="
+    background:#83b47b;
+    width:${data.week*20}%;
+    height:13px;
+    border-radius:20px">
+   </div>
+
+  </div>
+
+  ${admin?`
+
+   <select onchange="changeWeek(this.value)">
+
+    ${[1,2,3,4,5].map(n=>`
+
+     <option value="${n}"
+      ${data.week===n?"selected":""}>
+      ${n}주차
+     </option>
+
+    `).join("")}
+
+   </select>
+
+  `:""}
+
+ </div>
+
+ `;
+
+}
+
+
+// =====================
+// 세금
+// =====================
+
+function taxView(){
+
+ let html=`
+
+ <div class="card">
+
+  <h2>💰 버니섬 세금 장부</h2>
+
+  <h3>하루 세금 ${won(DAILY_TAX)} / 1인</h3>
+
+  <p class="small">
+   섬원별로 세금 날짜를 따로 관리합니다.
+   시즌이 바뀌어도 세금은 초기화되지 않습니다.
+  </p>
+
+ </div>
+
+ `;
+
+ data.members.forEach(m=>{
+
+  let days=m.taxDaysRemaining||0;
+
+  html+=`
+
+  <div class="card">
+
+   <h2>🐰 ${safe(m.name)}</h2>
+
+   ${m.taxInitialized?`
+
+    <p>현재 선납 잔액</p>
+
+    <h2 class="${m.taxBalance>0?"good":"bad"}">
+     ${won(m.taxBalance)}
+    </h2>
+
+    <p>남은 기간 : <b>${fmt(days)}일</b></p>
+
+    <p>
+     예상 만료일 :
+     <b>${days>0?dateText(addDate(today(),Math.ceil(days))):"만료"}</b>
+    </p>
+
+    ${m.taxBalance<=0?`
+     <div class="warning">⚠️ 세금 잔액이 소진되었습니다.</div>
+    `:""}
+
+   `:`
+
+    <div class="warning">
+     최초 세금 설정이 필요합니다.
+    </div>
+
+   `}
+
+   ${admin?`
+
+    <hr>
+
+    ${!m.taxInitialized?`
+
+     <h3>최초 세금 설정</h3>
+
+     <label>현재 선납 잔액 (원)</label>
+
+     <input
+      id="balance${m.id}"
+      placeholder="예: 200,000"
+      inputmode="numeric"
+      oninput="commaInput(this)"
+     >
+
+     <label>현재 남은 기간 (일)</label>
+
+     <input
+      id="days${m.id}"
+      placeholder="예: 10"
+      type="number"
+      min="0"
+      step="0.5"
+     >
+
+     <button onclick="initialTax(${m.id})">
+      저장
+     </button>
+
+    `:`
+
+     <h3>추가 납부</h3>
+
+     <input
+      id="payment${m.id}"
+      placeholder="추가 납부 금액"
+      inputmode="numeric"
+      oninput="commaInput(this)"
+     >
+
+     <button onclick="payment(${m.id})">
+      납부하기
+     </button>
+
+     <button class="secondary"
+      onclick="editTax(${m.id})">
+      잔액 및 기간 수정
+     </button>
+
+    `}
+
+   `:""}
+
+   <hr>
+
+   <h3>📋 최근 납부 기록</h3>
+
+   ${(m.taxHistory||[]).slice(-5).reverse().map(h=>`
+
+    <p class="small">
+     ${dateText(h.date)}
+     · ${safe(h.type)}
+     · ${won(h.amount)}
+    </p>
+
+   `).join("")||'<p class="small">기록 없음</p>'}
+
+  </div>
+
+  `;
+
+ });
+
+ return html;
+
+}
+
+
+// 최초 세금 설정
+
+function initialTax(id){
+
+ if(!admin)return;
+
+ const m=data.members.find(x=>x.id===id);
+
+ const balanceInput=document.getElementById("balance"+id);
+ const daysInput=document.getElementById("days"+id);
+
+ const balance=num(balanceInput.value);
+ const days=Number(daysInput.value);
+
+ if(balanceInput.value===""||
+    daysInput.value===""||
+    balance<0||days<0||
+    !Number.isFinite(days)){
+
+  return alert("금액과 기간을 확인해 주세요.");
+
+ }
+
+ if(!confirm(m.name+" 세금을 설정할까요?"))return;
+
+ m.taxBalance=balance;
+ m.taxDaysRemaining=days;
+ m.taxInitialized=true;
+ m.lastTaxDate=today();
+
+ m.taxHistory.push({
+  date:today(),
+  type:"최초 설정",
+  amount:balance
+ });
+
+ save();
+
+}
+
+
+// 추가 납부
+
+function payment(id){
+
+ if(!admin)return;
+
+ const m=data.members.find(x=>x.id===id);
+
+ const value=num(
+  document.getElementById("payment"+id).value
+ );
+
+ if(value<=0)return alert("금액을 입력해 주세요.");
+
+ m.taxBalance+=value;
+
+ m.taxDaysRemaining+=value/DAILY_TAX;
+
+ m.taxHistory.push({
+  date:today(),
+  type:"추가 납부",
+  amount:value
+ });
+
+ save();
+
+ alert("납부 완료! 🐰");
+
+}
+
+
+// 세금 수정
+
+function editTax(id){
+
+ if(!admin)return;
+
+ const m=data.members.find(x=>x.id===id);
+
+ const b=prompt(
+  "현재 잔액 (원)",
+  fmt(m.taxBalance)
+ );
+
+ if(b===null)return;
+
+ const d=prompt(
+  "남은 기간 (일)",
+  m.taxDaysRemaining
+ );
+
+ if(d===null)return;
+
+ const balance=num(b);
+ const days=Number(d);
+
+ if(b.trim()===""||d.trim()===""||
+    balance<0||days<0||!Number.isFinite(days)){
+
+  return alert("올바른 숫자를 입력해 주세요.");
+
+ }
+
+ m.taxBalance=balance;
+ m.taxDaysRemaining=days;
+ m.lastTaxDate=today();
+
+ m.taxHistory.push({
+  date:today(),
+  type:"잔액 및 기간 수정",
+  amount:balance
+ });
+
+ save();
+
+}
+
+
+// =====================
+// 기여도
+// =====================
+
+function contribView(){
+
+ return `
+
+ <div class="card">
+
+  <h2>🏆 섬원 기여도</h2>
+
+  <p>시즌 ${data.season} · ${data.week}주차</p>
+
+  <p class="small">
+   지난 기여도 : 직전 시즌 점수<br>
+   현 기여도 : 현재 시즌 누적 점수<br>
+   총 기여도 : 모든 시즌 누적 점수
+  </p>
+
+ </div>
+
+
+ <div class="card scroll">
+
+  <table>
+
+   <tr>
+    <th>섬원</th>
+    <th>지난 기여도</th>
+    <th>현 기여도</th>
+    <th>총 기여도</th>
+   </tr>
+
+   ${ranking("current").map(m=>`
+
+    <tr>
+     <td>${safe(m.name)}</td>
+     <td>${point(m.last)}</td>
+     <td><b>${point(current(m))}</b></td>
+     <td>${point(m.total)}</td>
+    </tr>
+
+   `).join("")}
+
+  </table>
+
+ </div>
+
+
+ <div class="card">
+
+  <h2>✏️ 주차별 기여도 입력</h2>
+
+  <p>${data.week}주차</p>
+
+  ${admin?data.members.map(m=>`
+
+   <div class="row">
+
+    <span style="min-width:75px">
+     ${safe(m.name)}
+    </span>
+
+    <input
+     id="score${m.id}"
+     value="${fmt(m.weeks[data.week-1])}"
+     inputmode="numeric"
+     oninput="commaInput(this)"
+    >
+
+    <button onclick="setScore(${m.id})">
+     저장
+    </button>
+
+   </div>
+
+  `).join(""):'<p>조회 전용입니다.</p>'}
+
+ </div>
+
+
+ <div class="card">
+
+  <h2>🥇 현 시즌 순위</h2>
+
+  ${ranking("current").map((m,i)=>`
+
+   <p>
+    ${["🥇","🥈","🥉"][i]|| (i+1)+"위"}
+    ${safe(m.name)}
+    · <b>${point(current(m))}</b>
+   </p>
+
+  `).join("")}
+
+ </div>
+
+
+ <div class="card">
+
+  <h2>🌟 총 누적 순위</h2>
+
+  ${ranking("total").map((m,i)=>`
+
+   <p>
+    ${i+1}위
+    ${safe(m.name)}
+    · ${point(m.total)}
+   </p>
+
+  `).join("")}
+
+ </div>
+
+ `;
+
+}
+
+
+function setScore(id){
+
+ if(!admin)return;
+
+ const m=data.members.find(x=>x.id===id);
+
+ const value=num(
+  document.getElementById("score"+id).value
+ );
+
+ if(value<0)return alert("0 이상의 숫자를 입력해 주세요.");
+
+ m.weeks[data.week-1]=value;
+
+ save();
+
+}
+
+
+// =====================
+// 섬원 관리
+// =====================
+
+function membersView(){
+
+ return `
+
+ <div class="card">
+
+  <h2>🐰 우리 섬원들</h2>
+
+  <p>전체 ${data.members.length}명</p>
+
+  ${admin?`
+
+   <input id="newName" placeholder="새 섬원 이름">
+
+   <button onclick="addMember()">
+    섬원 추가
+   </button>
+
+  `:""}
+
+ </div>
+
+
+ ${data.members.map(m=>`
+
+  <div class="card">
+
+   <h3>🐇 ${safe(m.name)}</h3>
+
+   ${admin?`
+
+    <input
+     id="name${m.id}"
+     value="${safe(m.name)}"
+    >
+
+    <button onclick="renameMember(${m.id})">
+     이름 변경
+    </button>
+
+   `:""}
+
+   <p>지난 기여도 : ${point(m.last)}</p>
+
+   <p>현 기여도 : ${point(current(m))}</p>
+
+   <p>총 기여도 : ${point(m.total)}</p>
+
+   <hr>
+
+   <p>세금 잔액 : ${m.taxInitialized?won(m.taxBalance):"미설정"}</p>
+
+   <p>남은 기간 : ${m.taxInitialized?fmt(m.taxDaysRemaining)+"일":"미설정"}</p>
+
+   ${admin?`
+
+    <button class="danger"
+     onclick="removeMember(${m.id})">
+     섬원 삭제
+    </button>
+
+   `:""}
+
+  </div>
+
+ `).join("")}
+
+ `;
+
+}
+
+
+function addMember(){
+
+ if(!admin)return;
+
+ const name=document.getElementById("newName").value.trim();
+
+ if(!name)return alert("이름을 입력해 주세요.");
+
+ const id=Math.max(0,...data.members.map(m=>m.id))+1;
+
+ data.members.push(makeMember(id,name));
+
+ save();
+
+}
+
+
+function renameMember(id){
+
+ if(!admin)return;
+
+ const m=data.members.find(x=>x.id===id);
+
+ const name=document.getElementById("name"+id).value.trim();
+
+ if(!name)return alert("이름을 입력해 주세요.");
+
+ m.name=name;
+
+ save();
+
+}
+
+
+function removeMember(id){
+
+ if(!admin)return;
+
+ if(!confirm("정말 삭제할까요?"))return;
+
+ data.members=data.members.filter(m=>m.id!==id);
+
+ save();
+
+}
+
+
+// =====================
+// 시즌 정산
+// =====================
+
+function rollover(){
+
+ if(!admin)return;
+
+ if(!confirm(
+  "현재 시즌을 종료하고 다음 시즌으로 넘어갈까요?"
+ ))return;
+
+ data.archives.push({
+
+  season:data.season,
+  date:today(),
+
+  members:data.members.map(m=>({
+   name:m.name,
+   score:current(m)
+  }))
+
+ });
+
+ data.members.forEach(m=>{
+
+  const score=current(m);
+
+  m.last=score;
+  m.total+=score;
+
+  m.weeks=[0,0,0,0,0];
+
+ });
+
+ data.season++;
+ data.week=1;
+
+ save();
+
+ alert("새 시즌 시작! 🐰");
+
+}
+
+
+// =====================
+// 기록실
+// =====================
+
+function archiveView(){
+
+ let html=`
+
+ <div class="card">
+  <h2>📚 시즌 기록실</h2>
+  <p>완료된 시즌의 기여도 기록입니다.</p>
+ </div>
+
+ `;
+
+ if(data.archives.length===0){
+
+  html+=`
+   <div class="card">
+    아직 완료된 시즌이 없습니다. 🐰
+   </div>
+  `;
+
+ }
+
+ [...data.archives].reverse().forEach(a=>{
+
+  html+=`
+
+   <div class="card">
+
+    <h3>🌿 시즌 ${a.season}</h3>
+
+    <p class="small">${dateText(a.date)}</p>
+
+    ${[...a.members]
+     .sort((x,y)=>y.score-x.score)
+     .map((m,i)=>`
+
+      <p>
+       ${["🥇","🥈","🥉"][i]||(i+1)+"위"}
+       ${safe(m.name)}
+       · ${point(m.score)}
+      </p>
+
+     `).join("")}
+
+   </div>
+
+  `;
+
+ });
+
+ return html;
+
+}
+
+
+// =====================
+// 계산기
+// =====================
+
+function calcView(){
+
+ return `
+
+ <div class="card">
+
+  <h2>🧮 버니 계산기</h2>
+
+  <input id="display" value="0" readonly>
+
+  <div class="keys">
+
+   ${["7","8","9","÷",
+      "4","5","6","×",
+      "1","2","3","-",
+      "C","0",".","+","="]
+    .map(k=>`
+
+     <button onclick="calcKey('${k}')">
+      ${k}
+     </button>
+
+    `).join("")}
+
+  </div>
+
+ </div>
+
+
+ <div class="card">
+
+  <h2>🌱 빠른 합산</h2>
+
+  <p class="small">
+   숫자 사이에 +를 넣어 주세요.
+  </p>
+
+  <input id="sumInput"
+   placeholder="예: 1,000 + 2,000 + 3,000">
+
+  <button onclick="quickSum()">
+   합계 계산
+  </button>
+
+  <h2 id="sumResult"></h2>
+
+ </div>
+
+ `;
+
+}
+
+
+function calcKey(k){
+
+ const d=document.getElementById("display");
+
+ if(!d)return;
+
+ if(k==="C"){
+
+  expression="";
+
+ }else if(k==="="){
+
+  try{
+
+   const e=expression
+    .replace(/×/g,"*")
+    .replace(/÷/g,"/");
+
+   if(!/^[0-9+\-*/.() ]+$/.test(e))throw 0;
+
+   const result=Function(
+    '"use strict";return ('+e+')'
+   )();
+
+   if(!Number.isFinite(result))throw 0;
+
+   expression=String(result);
+
+   d.value=fmt(result);
+
+   return;
+
+  }catch(e){
+
+   expression="";
+   d.value="오류";
+   return;
+
+  }
+
+ }else{
+
+  expression+=k;
+
+ }
+
+ d.value=expression||"0";
+
+}
+
+
+function quickSum(){
+
+ const value=document.getElementById("sumInput").value;
+
+ if(!value.trim())return alert("숫자를 입력해 주세요.");
+
+ const numbers=value.split("+").map(x=>{
+
+  return Number(x.replace(/,/g,"").trim());
+
+ });
+
+ if(numbers.some(x=>!Number.isFinite(x))){
+
+  return alert("숫자를 확인해 주세요.");
+
+ }
+
+ const result=numbers.reduce((a,b)=>a+b,0);
+
+ document.getElementById("sumResult").innerText=
+  "합계 : "+fmt(result);
+
+}
+
+
+// =====================
+// 관리자
+// =====================
+
+function login(){
+
+ if(admin){
+
+  admin=false;
+  render();
+  return;
+
+ }
+
+ const pin=prompt("관리자 비밀번호를 입력하세요.");
+
+ if(pin===null)return;
+
+ const saved=localStorage.getItem("bunny_pin")||"1234";
+
+ if(pin===saved){
+
+  admin=true;
+  render();
+
+ }else{
+
+  alert("비밀번호가 틀렸습니다.");
+
+ }
+
+}
+
+
+function changePin(){
+
+ if(!admin)return;
+
+ const old=localStorage.getItem("bunny_pin")||"1234";
+
+ if(prompt("현재 비밀번호")!==old){
+
+  return alert("비밀번호가 틀렸습니다.");
+
+ }
+
+ const next=prompt("새 비밀번호");
+
+ if(next&&next.length>=4){
+
+  localStorage.setItem("bunny_pin",next);
+
+  alert("변경 완료!");
+
+ }
+
+}
+
+
+function changeWeek(v){
+
+ if(!admin)return;
+
+ data.week=Number(v);
+
+ save();
+
+}
+
+
+// =====================
+// 화면 출력
+// =====================
+
+function render(){
+
+ try{
+
+  updateTax();
+
+  document.querySelectorAll("nav button")
+   .forEach(b=>{
+
+    b.classList.toggle(
+     "active",
+     b.dataset.tab===tab
+    );
+
+   });
+
+  const views={
+   home:homeView,
+   tax:taxView,
+   contrib:contribView,
+   calc:calcView,
+   members:membersView,
+   archive:archiveView
+  };
+
+  document.getElementById("app").innerHTML=
+   views[tab]();
+
+ }catch(e){
+
+  document.getElementById("app").innerHTML=`
+
+   <div class="card">
+
+    <h2>⚠️ 화면 오류</h2>
+
+    <p>화면을 불러오는 중 문제가 발생했습니다.</p>
+
+    <p class="small">${safe(e.message)}</p>
+
+   </div>
+
+  `;
+
+  console.error(e);
+
+ }
+
+}
+
+
+// 메뉴 클릭
+
+document.getElementById("nav")
+.addEventListener("click",function(e){
+
+ const button=e.target.closest("button[data-tab]");
+
+ if(!button)return;
+
+ tab=button.dataset.tab;
+
+ render();
+
+});
+
+
+// 첫 실행
+
+render();
+
+</script>
+
+</body>
+</html>
